@@ -1,0 +1,3 @@
+# Dashboard only: reads exported CSV/JSON; no torch, no training, no broker access.
+streamlit>=1.40,<2
+pandas>=2.2

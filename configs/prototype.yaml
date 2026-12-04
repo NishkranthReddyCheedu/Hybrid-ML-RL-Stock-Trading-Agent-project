@@ -1,0 +1,33 @@
+# Faithful port of notebooks/01_original_prototype.ipynb (for comparison only):
+# synthetic prices, SMA 50/200 rule as the signal, PPO 10k steps, no costs.
+# Differences from the notebook: seeded, Gymnasium, and the fixed reward/execution of the new env.
+extends: default.yaml
+name: prototype
+
+data:
+  source: synthetic
+  synthetic:
+    n_days: 500
+    start: "2020-01-01"
+    mu: 0.0
+    sigma: 0.01
+
+split:
+  train_end: null
+  val_end: null
+  train_frac: 0.6
+  val_frac: 0.2
+  oof_folds: 2
+
+signal:
+  model: sma
+
+env:
+  cost_bps: 0
+  slippage_bps: 0
+  position_levels: [0.0, 1.0]
+  episode_length: null
+
+agent:
+  total_timesteps: 10000
+  n_steps: 2048

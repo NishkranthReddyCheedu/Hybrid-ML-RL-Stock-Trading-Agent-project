@@ -1,0 +1,79 @@
+# Default experiment: daily SPY, 2010-2024.
+# Train 2010-2019 · validation 2020-2021 (model selection) · test 2022-2024 (touch once).
+# Override any key from the CLI, e.g. --set data.ticker=QQQ --set agent.total_timesteps=200000
+name: spy_daily
+
+seed: 42
+
+paths:
+  data_dir: data
+  artifacts_dir: artifacts
+
+data:
+  source: yfinance        # yfinance | synthetic | csv
+  ticker: SPY
+  start: "2010-01-01"
+  end: "2024-12-31"
+  interval: 1d
+
+features:
+  return_windows: [1, 5, 20]
+  vol_window: 20
+  rsi_window: 14
+  sma_fast: 50
+  sma_slow: 200
+  bb_window: 20
+  volume_window: 20
+
+split:
+  train_end: "2019-12-31"
+  val_end: "2021-12-31"
+  embargo_days: 5         # gap after train/val so overlapping labels cannot leak
+  oof_folds: 5            # out-of-fold signals for the RL training period
+
+signal:
+  model: gbm              # sma | logistic | gbm | xgboost (needs the xgboost extra)
+  horizon: 5              # predict sign of the next-5-day return
+  params:
+    max_depth: 3
+    learning_rate: 0.05
+    max_iter: 200
+    min_samples_leaf: 50
+
+env:
+  initial_cash: 10000
+  cost_bps: 5             # commission + fees per traded notional
+  slippage_bps: 2
+  position_levels: [0.0, 0.5, 1.0]   # long-only target exposure
+  reward: log_return      # log_return | differential_sharpe
+  reward_scale: 100
+  turnover_penalty: 0.0
+  drawdown_penalty: 0.0
+  episode_length: 252     # random one-year windows during training
+  stop_drawdown: 0.5
+
+agent:
+  algos: [ppo]            # more than one -> best by validation Sharpe is kept
+  policy: MlpPolicy
+  total_timesteps: 100000
+  learning_rate: 0.0003
+  gamma: 0.99
+  net_arch: [64, 64]
+  n_steps: 1024
+  batch_size: 64
+  ent_coef: 0.01
+  eval_freq: 5000
+
+tracking:
+  mlflow: false           # true -> log to MLflow (install with the `tracking` extra)
+  experiment: hybrid-trader
+
+risk:                     # paper-trading guardrails
+  max_position_fraction: 1.0
+  max_order_notional: 10000
+  max_orders_per_day: 2
+  max_daily_loss_fraction: 0.03
+  max_drawdown_halt: 0.20
+  max_price_move_fraction: 0.15
+  max_data_staleness_days: 5
+  kill_switch_file: artifacts/KILL_SWITCH
