@@ -1,0 +1,29 @@
+# Tiny, offline, fast: synthetic prices, a few thousand PPO steps.
+# Used by tests and CI. Results are meaningless by design (random walk).
+extends: default.yaml
+name: smoke
+
+data:
+  source: synthetic
+  synthetic:
+    n_days: 1200
+    start: "2015-01-01"
+
+split:
+  train_end: null
+  val_end: null
+  train_frac: 0.6
+  val_frac: 0.2
+  oof_folds: 3
+
+signal:
+  params:
+    max_iter: 50
+
+env:
+  episode_length: 100
+
+agent:
+  total_timesteps: 2048
+  n_steps: 256
+  eval_freq: 1024
