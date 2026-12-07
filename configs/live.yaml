@@ -1,0 +1,13 @@
+# Real, up-to-date market data: SPY daily from yfinance through the latest completed bar.
+# Train 2010-2022 · validation 2023-2024 · test 2025-01-01 → today.
+# None of the test data was used during development, so the test period is a genuine
+# out-of-sample check, and `paper-trade` runs this model on the newest live bar.
+extends: default.yaml
+name: spy_live
+
+data:
+  end: today
+
+split:
+  train_end: "2022-12-31"
+  val_end: "2024-12-31"

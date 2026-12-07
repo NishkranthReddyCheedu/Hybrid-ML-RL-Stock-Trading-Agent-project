@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class _Strict(BaseModel):
@@ -41,6 +41,12 @@ class DataConfig(_Strict):
     csv_path: Path | None = None
     min_rows: int = Field(300, ge=50)
     synthetic: SyntheticConfig = SyntheticConfig()
+
+    @field_validator("end", mode="before")
+    @classmethod
+    def _resolve_today(cls, v: Any) -> Any:
+        # `end: today` -> latest available data (the cache is keyed by date, so it refreshes daily)
+        return date.today() if isinstance(v, str) and v.strip().lower() == "today" else v
 
     @model_validator(mode="after")
     def _check(self) -> DataConfig:

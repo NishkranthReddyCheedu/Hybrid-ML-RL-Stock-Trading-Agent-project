@@ -34,3 +34,11 @@ def test_invalid_values_are_rejected():
         load_config(None, ["env.position_levels=[0, 2]"])
     with pytest.raises(ValidationError):
         load_config(None, ["data.start=2020-01-01", "data.end=2019-01-01"])
+
+
+def test_end_today_resolves_to_current_date():
+    from datetime import date
+
+    cfg = load_config(ROOT / "configs" / "live.yaml")
+    assert cfg.data.source == "yfinance"
+    assert cfg.data.end == date.today()

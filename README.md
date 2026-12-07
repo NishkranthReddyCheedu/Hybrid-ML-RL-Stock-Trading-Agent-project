@@ -76,7 +76,7 @@ flowchart TD
 
 ```text
 .
-├── configs/                 # default.yaml (SPY), smoke.yaml (CI), prototype.yaml (old notebook)
+├── configs/                 # default.yaml (SPY), live.yaml (data to today), smoke.yaml (CI), prototype.yaml
 ├── src/hybrid_trader/
 │   ├── config.py            # typed config + YAML loader
 │   ├── pipeline.py          # data → features → splits → signal → envs (leakage rules)
@@ -91,7 +91,7 @@ flowchart TD
 │   ├── evaluation/          # metrics, reports, charts
 │   ├── trading/             # paper loop, risk manager, simulated broker, safety gate
 │   └── utils/               # logging (secret redaction), seeding
-├── tests/                   # 45 tests incl. no-look-ahead, env, guardrails, end-to-end
+├── tests/                   # 46 tests incl. no-look-ahead, env, guardrails, end-to-end
 ├── app/                     # Streamlit dashboard + exported results (app/data)
 ├── docs/                    # REVIEW.md, RESEARCH.md, PRODUCTION_READINESS.md
 ├── notebooks/01_original_prototype.ipynb
@@ -105,6 +105,8 @@ flowchart TD
 
 ## Getting started
 
+> **New here?** Read the step-by-step [Beginner's Guide](docs/GUIDE.md) first.
+
 ### Prerequisites
 
 - Python 3.12+ (in Codespaces the devcontainer sets everything up)
@@ -116,7 +118,7 @@ flowchart TD
 ```bash
 bash scripts/setup.sh          # creates .venv, installs CPU torch, the package and dev tools
 source .venv/bin/activate
-pytest -q                      # 45 tests, ~15 s
+pytest -q                      # 46 tests, ~15 s
 ```
 
 > `pyproject.toml` is also set up for **uv** (`uv sync --all-extras`), which CI uses. In this codespace uv's connections to PyPI timed out, so the pip-based script above is the verified local path.
@@ -138,6 +140,8 @@ streamlit run app/streamlit_app.py     # dashboard on http://localhost:8501
 HYBRID_TRADER_MODE=paper hybrid-trader paper-trade   # one simulated paper step on the latest completed bar
 touch artifacts/KILL_SWITCH                          # emergency stop for the paper loop
 
+hybrid-trader run -c configs/live.yaml         # real data up to the latest trading day (test: 2025 → today)
+python scripts/multi_industry_study.py         # 12 stocks x 3 seeds robustness study (~50 min)
 hybrid-trader run -c configs/smoke.yaml        # offline, synthetic, seconds
 hybrid-trader run -c configs/prototype.yaml    # the original notebook's setup, ported
 ```
@@ -189,6 +193,20 @@ From `hybrid-trader run` with `configs/default.yaml` on 2026-12-04:
 - Out-of-sample, the signal models do not beat the base rate (AUC ≈ 0.45–0.60). The bottleneck is the information going in, not the RL.
 - Validation results look better, but the checkpoint was selected on validation, so they are optimistic by construction.
 - This is one instrument, one period and one seed. [docs/RESEARCH.md](docs/RESEARCH.md) lists the next steps: vol targeting, cross-asset features, meta-labeling, multi-seed runs and the deflated Sharpe ratio.
+
+### Multi-industry check (real data to 2026-12-04)
+
+Re-tested with `configs/live.yaml` (test period 2025-01 → 2026-12) on **SPY plus one large stock from each of the 11 GICS sectors, 3 seeds each (36 runs)**. Full report: [docs/MULTI_INDUSTRY_STUDY.md](docs/MULTI_INDUSTRY_STUDY.md).
+
+| Agent vs | Better on (stocks) | Mean difference per stock [95 % CI] |
+|---|---|---|
+| Buy and hold, Sharpe | 2 / 12 | −0.16 [−0.31, −0.00] |
+| Buy and hold, total return | 1 / 12 | −18.8 pp [−32.0, −6.1] |
+| Same average exposure held fixed, max drawdown | 1 / 12 | 4.1 pp *worse* [2.2, 6.2] |
+| Signal only, Sharpe | 4 / 12 | −0.14 [−0.40, +0.16] |
+| Random, Sharpe | 11 / 12 | +0.28 [+0.15, +0.43] |
+
+**Conclusion:** the pipeline works on live data, but the current GBM → PPO strategy shows **no edge**. The signal is close to a coin flip out-of-sample (mean test AUC 0.513), and the RL layer does not add value over it. Reproduce with `python scripts/multi_industry_study.py`.
 
 ## Deploy the dashboard (Streamlit Community Cloud)
 
